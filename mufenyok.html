@@ -274,6 +274,9 @@
             { name: 'Havas arany bogyós', dot: '#C9A227', img: 'mufenyok/arany-bogyos.png', grad:'radial-gradient(circle at 30% 30%, rgba(201,162,39,0.6) 0 6%, transparent 7%), radial-gradient(circle at 70% 60%, rgba(201,162,39,0.6) 0 5%, transparent 6%), linear-gradient(160deg, #dfe8e2 0%, #6f8f6f 45%, #2D5016 100%)' }
         ];
         const prices = { '120': 23000, '150': 30000, '180': 40000, '220': 50000, '240': 60000 };
+        // Változatonként a nem elérhető méretek (index a variants tömbben)
+        const unavailableSizes = { 0: ['220', '240'] };
+        const fallbackSize = '150';
         let selectedVariant = 3;
         let selectedSize = '150';
         let selectedDelivery = 'December 1-10.';
@@ -303,9 +306,36 @@
             priceEl.style.opacity = '0'; priceEl.style.transform = 'translateY(5px)';
             setTimeout(() => { priceEl.textContent = formatPrice(prices[selectedSize]); priceEl.style.opacity = '1'; priceEl.style.transform = 'translateY(0)'; }, 200);
         }
+        function isSizeAvailable(size, variant = selectedVariant) {
+            return !(unavailableSizes[variant] || []).includes(size);
+        }
+        function renderSizeButtons() {
+            document.querySelectorAll('.size-btn').forEach(btn => {
+                const available = isSizeAvailable(btn.dataset.size);
+                const sizeText = btn.querySelector('span.block');
+                const oldLabel = btn.querySelector('.unavailable-label'); if (oldLabel) oldLabel.remove();
+                btn.disabled = !available;
+                btn.setAttribute('aria-disabled', String(!available));
+                setActive(btn, available && btn.dataset.size === selectedSize);
+                btn.style.cursor = available ? 'pointer' : 'not-allowed';
+                btn.style.opacity = available ? '1' : '0.6';
+                sizeText.style.textDecoration = available ? 'none' : 'line-through';
+                if (!available) {
+                    btn.style.background = 'rgba(44,24,16,0.05)';
+                    btn.style.border = '2px solid rgba(44,24,16,0.08)';
+                    btn.querySelectorAll('span.block').forEach(s => { s.style.color = 'rgba(44,24,16,0.4)'; });
+                    const label = document.createElement('span');
+                    label.className = 'unavailable-label text-[10px] font-semibold uppercase tracking-wide mt-1';
+                    label.style.display = 'block'; label.style.color = 'rgba(44,24,16,0.55)';
+                    label.textContent = 'Nem elérhető';
+                    btn.appendChild(label);
+                }
+            });
+        }
         function selectSize(size) {
+            if (!isSizeAvailable(size)) return;
             selectedSize = size;
-            document.querySelectorAll('.size-btn').forEach(btn => setActive(btn, btn.dataset.size === size));
+            renderSizeButtons();
             updatePrice();
         }
         function selectDelivery(delivery) {
@@ -328,6 +358,8 @@
             document.querySelectorAll('.variant-btn').forEach((btn, i) => setActive(btn, i === index));
             document.querySelectorAll('.thumb-btn').forEach(btn => { btn.style.borderColor = Number(btn.dataset.variant) === index ? '#2D5016' : 'rgba(44,24,16,0.1)'; });
             document.getElementById('variantLabel').textContent = variants[index].name;
+            if (!isSizeAvailable(selectedSize)) { selectedSize = fallbackSize; updatePrice(); }
+            renderSizeButtons();
             const mainImg = document.getElementById('mainImage');
             mainImg.style.opacity = '0'; mainImg.style.transform = 'scale(0.98)';
             setTimeout(() => {
@@ -356,6 +388,7 @@
 
         function navigateToOrder(e) {
             e.preventDefault();
+            if (!isSizeAvailable(selectedSize)) { selectSize(fallbackSize); return; }
             const params = new URLSearchParams();
             params.set('termek', 'Prémium Műfenyő');
             params.set('meret', selectedSize + ' cm');
